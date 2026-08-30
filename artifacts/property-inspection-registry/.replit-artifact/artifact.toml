@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Property Inspection Registry"
+description = "A polished front-end-only multi-tenant property inspection and fault diagnostic registry with role-based tenant, maintenance admin, and technician views powered by interactive mock data."
+version = "1.0.0"
+id = "artifacts/property-inspection-registry"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22155
+
+[services.development]
+run = "pnpm --filter @workspace/property-inspection-registry run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/property-inspection-registry", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/property-inspection-registry/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22155"
+BASE_PATH = "/"
