@@ -441,8 +441,14 @@ function Entry({ onEnter, onBack }: { onEnter: (role: Role, user?: any) => void;
         <Logo dark />
         <div>
           <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#17c3b2]/15 text-[#75f2e0]"><ShieldCheck size={27} /></div>
-          <h1 className="font-display max-w-sm text-4xl font-semibold leading-[1.08] tracking-[-.04em]">Every fault has a clearer next step.</h1>
-          <p className="mt-5 max-w-sm text-sm leading-6 text-blue-100/70">A calm command center for the people who live in, look after, and repair the places we call home.</p>
+          <h1 className="font-display max-w-sm text-4xl font-semibold leading-[1.08] tracking-[-.04em]">
+            {inviteCode ? `Welcome to ${inviteCode}.` : 'Every fault has a clearer next step.'}
+          </h1>
+          <p className="mt-5 max-w-sm text-sm leading-6 text-blue-100/70">
+            {inviteCode
+              ? `Report maintenance, track repairs, and communicate directly with property management for ${inviteCode}.`
+              : 'A calm command center for the people who live in, look after, and repair the places we call home.'}
+          </p>
         </div>
         <div className="flex items-center justify-between border-t border-white/10 pt-5 text-xs text-blue-100/50"><span>Property operations network</span><span>v2.4.0</span></div>
       </div>
@@ -451,12 +457,16 @@ function Entry({ onEnter, onBack }: { onEnter: (role: Role, user?: any) => void;
         <div className="mb-8 lg:hidden"><button onClick={onBack} className="text-xs font-bold text-slate-500 hover:text-[#18436e]">← Back to Home</button></div>
         <div className="mt-10 lg:mt-0">
           <div className="mb-6 hidden lg:block"><button onClick={onBack} className="text-xs font-bold text-slate-500 hover:text-[#18436e]">← Back to Home</button></div>
-          <Badge tone="cyan"><Sparkles size={12} className="mr-1.5" />Welcome</Badge>
+          <Badge tone="cyan"><Sparkles size={12} className="mr-1.5" />{inviteCode ? `Estate Invitation: ${inviteCode}` : 'Welcome'}</Badge>
           <h2 className="font-display mt-5 text-3xl font-bold tracking-[-.04em] text-[#18436e]">
-            {view === 'options' ? 'Join the registry.' : view === 'tenant-signup' ? 'Create a tenant account.' : view === 'tenant-login' ? 'Tenant sign in.' : view === 'admin-signup' ? 'Home Owner setup.' : 'Home Owner sign in.'}
+            {inviteCode && view === 'tenant-signup'
+              ? `Join ${inviteCode}`
+              : view === 'options' ? 'Join the registry.' : view === 'tenant-signup' ? 'Create a tenant account.' : view === 'tenant-login' ? 'Tenant sign in.' : view === 'admin-signup' ? 'Home Owner setup.' : 'Home Owner sign in.'}
           </h2>
           <p className="mt-2 text-sm text-slate-500">
-            {view === 'options' ? 'Select how you want to use the system today.' : 'Please enter your details to continue.'}
+            {inviteCode && view === 'tenant-signup'
+              ? `You've been invited to register as a resident of ${inviteCode}. Enter your details below to create your account.`
+              : view === 'options' ? 'Select how you want to use the system today.' : 'Please enter your details to continue.'}
           </p>
           {errorMsg && <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-600 border border-red-100">{errorMsg}</div>}
         </div>
@@ -488,7 +498,26 @@ function Entry({ onEnter, onBack }: { onEnter: (role: Role, user?: any) => void;
                 <input type="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="alex@example.com" className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm outline-none focus:border-cyan-400" />
               </label>
               <label className="block text-xs font-bold text-slate-600">Building / Estate Name
-                <input value={building} onChange={e => setBuilding(e.target.value)} disabled={!!inviteCode} required placeholder="e.g. North Quay Estate" className={`mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm outline-none ${inviteCode ? 'opacity-70 cursor-not-allowed' : 'focus:border-cyan-400'}`} />
+                <div className="relative mt-2">
+                  <input
+                    value={building}
+                    onChange={e => setBuilding(e.target.value)}
+                    disabled={!!inviteCode}
+                    required
+                    placeholder="e.g. North Quay Estate"
+                    className={`w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm outline-none ${inviteCode ? 'border-cyan-200 bg-cyan-50/40 font-semibold text-[#18436e] cursor-not-allowed pr-32' : 'focus:border-cyan-400'}`}
+                  />
+                  {inviteCode && (
+                    <span className="absolute right-3 top-2.5 rounded-lg bg-[#1599ab]/10 px-2 py-1 text-[10px] font-bold text-[#1599ab]">
+                      Locked to Estate
+                    </span>
+                  )}
+                </div>
+                {inviteCode && (
+                  <span className="mt-1 block text-[11px] font-medium text-[#1599ab]">
+                    ✓ Automatically filled and verified from your invitation link
+                  </span>
+                )}
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block text-xs font-bold text-slate-600">Room / Unit
@@ -811,17 +840,37 @@ function Dashboard({ role, user, setRole, onSignOut, setUser }: { role: Role; us
 }
 
 function Router() {
-  const [role, setRole] = useState<Role>(() => (localStorage.getItem('app-role') as Role) || 'tenant');
+  const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+  const inviteCode = searchParams.get('invite');
+  const isAdminLink = searchParams.get('admin') === 'true';
+
+  const [role, setRole] = useState<Role>(() => {
+    if (inviteCode) return 'tenant';
+    if (isAdminLink) return 'admin';
+    return (localStorage.getItem('app-role') as Role) || 'tenant';
+  });
+
   const [user, setUser] = useState<any>(() => {
+    if (inviteCode || isAdminLink) return null;
     try { return JSON.parse(localStorage.getItem('app-user') || 'null'); } catch { return null; }
   });
-  const [entered, setEntered] = useState(() => localStorage.getItem('app-entered') === 'true');
-  const [showLanding, setShowLanding] = useState(() => localStorage.getItem('app-showLanding') !== 'false');
+
+  const [entered, setEntered] = useState(() => {
+    if (inviteCode || isAdminLink) return false;
+    return localStorage.getItem('app-entered') === 'true';
+  });
+
+  const [showLanding, setShowLanding] = useState(() => {
+    if (inviteCode || isAdminLink) return false;
+    return localStorage.getItem('app-showLanding') !== 'false';
+  });
   
   const handleSignOut = () => {
     localStorage.removeItem('app-entered');
+    localStorage.removeItem('app-user');
     localStorage.setItem('app-showLanding', 'true');
     setEntered(false);
+    setUser(null);
     setShowLanding(true);
   };
   
